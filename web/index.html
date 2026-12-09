@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sybil-desk</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #161a21; --panel2: #1c212a; --line: #262c37;
+    --text: #e6e9ef; --muted: #8b93a3; --faint: #5b6372;
+    --funding: #e0a84f; --behaviour: #6aa9ff; --ok: #57c78b; --bad: #ef6b6b; --accent: #c7a6ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 18px; padding: 10px 18px;
+           border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
+  header .stat { color: var(--muted); font-size: 12px; }
+  header .stat b { color: var(--text); font-weight: 600; }
+  header .grow { flex: 1; }
+  header input { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+                 border-radius: 6px; padding: 5px 8px; width: 150px; }
+  a, .link { color: var(--accent); text-decoration: none; cursor: pointer; }
+  nav.tabs { display: flex; gap: 4px; }
+  nav.tabs button { background: none; border: 1px solid transparent; color: var(--muted);
+                    padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+  nav.tabs button.on { color: var(--text); border-color: var(--line); background: var(--panel2); }
+  main { display: grid; grid-template-columns: 340px 1fr; height: calc(100vh - 49px); }
+  #queue { border-right: 1px solid var(--line); overflow-y: auto; }
+  #queue .filters { display: flex; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line);
+                    position: sticky; top: 0; background: var(--bg); }
+  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+          border-radius: 99px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+  .chip.on { color: var(--text); border-color: var(--accent); }
+  .row { display: grid; grid-template-columns: 38px 1fr auto; gap: 8px; align-items: center;
+         padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:hover { background: var(--panel); }
+  .row.sel { background: var(--panel2); box-shadow: inset 3px 0 0 var(--accent); }
+  .rank { color: var(--faint); font-family: var(--mono); font-size: 12px; }
+  .cid { font-family: var(--mono); font-size: 13px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .fam { display: inline-block; width: 18px; height: 18px; border-radius: 4px; font-size: 11px;
+         font-weight: 700; text-align: center; line-height: 18px; margin-left: 3px;
+         background: var(--panel2); color: var(--faint); }
+  .fam.F { background: color-mix(in srgb, var(--funding) 22%, transparent); color: var(--funding); }
+  .fam.B { background: color-mix(in srgb, var(--behaviour) 22%, transparent); color: var(--behaviour); }
+  .pill { font-size: 11px; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.open { color: var(--accent); border-color: var(--accent); }
+  .pill.excluded { color: var(--bad); border-color: var(--bad); }
+  .pill.cleared { color: var(--ok); border-color: var(--ok); }
+  #detail { overflow-y: auto; padding: 18px 24px 60px; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; }
+  h2 { font-size: 18px; margin: 0 0 4px; font-family: var(--mono); }
+  h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+       margin: 26px 0 10px; font-weight: 600; }
+  .meta { color: var(--muted); }
+  .meta code, code { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card.fired { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .card .k { display: flex; justify-content: space-between; align-items: baseline; }
+  .card .k b { font-family: var(--mono); font-size: 13px; }
+  .card .detail { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+  .bar { position: relative; height: 8px; background: var(--panel2); border-radius: 99px; margin-top: 10px; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; }
+  .bar .thr { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text); opacity: .55; }
+  .twocol { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .brief h4 { margin: 0 0 8px; font-family: var(--mono); font-size: 13px; }
+  .brief p { margin: 8px 0; }
+  .brief ul { margin: 6px 0; padding-left: 18px; }
+  .brief li { margin: 3px 0; color: var(--muted); }
+  .brief blockquote { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--accent);
+                      background: var(--panel2); color: var(--text); }
+  .brief .who { color: var(--faint); font-size: 12px; margin-top: 10px; }
+  textarea { width: 100%; min-height: 64px; background: var(--panel2); color: var(--text);
+             border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; resize: vertical; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button.act { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+               padding: 6px 12px; border-radius: 7px; cursor: pointer; font: inherit; font-size: 13px; }
+  button.act:hover { border-color: var(--accent); }
+  button.act.danger:hover { border-color: var(--bad); }
+  button.act.primary { border-color: var(--accent); }
+  .result { margin-top: 12px; font-size: 13px; }
+  .result .fail { color: var(--bad); margin: 4px 0; }
+  .result .fail code { color: var(--bad); }
+  .result .pass { color: var(--ok); }
+  pre { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+        font-family: var(--mono); font-size: 12px; overflow-x: auto; max-height: 260px; color: var(--muted); }
+  svg text { fill: var(--muted); font-size: 10px; font-family: var(--mono); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+  td { border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  td.mono { font-family: var(--mono); }
+  tr.removed td { opacity: .45; text-decoration: line-through; }
+  .sig { font-size: 10.5px; border-radius: 4px; padding: 0 5px; margin-right: 3px; }
+  .sig.funding_burst, .sig.same_amount { color: var(--funding); background: color-mix(in srgb, var(--funding) 15%, transparent); }
+  .sig.activity_sync { color: var(--behaviour); background: color-mix(in srgb, var(--behaviour) 15%, transparent); }
+  .legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  #logview { padding: 18px 24px; overflow-y: auto; grid-column: 1 / -1; }
+  #ontoview { padding: 18px 24px; overflow-y: auto; grid-column: 1 / -1; }
+  .onto { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .onto .card h5 { margin: 0 0 6px; font-family: var(--mono); font-size: 14px; color: var(--accent); }
+  .onto .props { color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>sybil-desk</h1>
+  <nav class="tabs">
+    <button data-tab="desk" class="on">Queue</button>
+    <button data-tab="log">Decision log</button>
+    <button data-tab="onto">Ontology</button>
+  </nav>
+  <span class="stat" id="stats"></span>
+  <span class="grow"></span>
+  <a href="/api/export/excluded.csv">Export excluded.csv</a>
+  <input id="actor" placeholder="Your name" title="Recorded on every decision you apply">
+</header>
+<main id="deskview">
+  <section id="queue">
+    <div class="filters">
+      <span class="chip on" data-f="2">Both families</span>
+      <span class="chip" data-f="1">One</span>
+      <span class="chip" data-f="0">None</span>
+      <span class="chip" data-f="all">All</span>
+    </div>
+    <div id="rows"></div>
+  </section>
+  <section id="detail"><div class="empty">Pick a cluster from the queue.</div></section>
+</main>
+<main id="logviewwrap" class="hidden"><section id="logview"></section></main>
+<main id="ontoviewwrap" class="hidden"><section id="ontoview"></section></main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const short = (a) => a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "";
+const day = (t) => t ? t.slice(0, 10) : "";
+const when = (t) => t ? t.slice(0, 16).replace("T", " ") : "";
+const api = async (path, opts) => {
+  const r = await fetch(path, opts);
+  const body = await r.json();
+  if (!r.ok && r.status !== 409) throw new Error(body.detail || r.statusText);
+  return body;
+};
+
+let queue = [], filter = "2", selected = null;
+const actorInput = $("#actor");
+actorInput.value = localStorage.getItem("actor") || "";
+actorInput.addEventListener("change", () => localStorage.setItem("actor", actorInput.value.trim()));
+
+async function loadQueue() {
+  const [q, health] = await Promise.all([api("/api/queue?limit=200"), api("/api/health")]);
+  let all = q.clusters;
+  for (let off = 200; off < q.total; off += 200) all = all.concat((await api(`/api/queue?limit=200&offset=${off}`)).clusters);
+  queue = all;
+  const both = queue.filter((c) => c.families === 2).length;
+  $("#stats").innerHTML = `<b>${health.counts.wallet.toLocaleString()}</b> wallets · <b>${queue.length}</b> clusters · <b>${both}</b> with both families · <b>${health.decisions}</b> decisions`;
+  renderQueue();
+}
+
+function renderQueue() {
+  const rows = queue.filter((c) => filter === "all" || String(c.families) === filter);
+  $("#rows").innerHTML = rows.map((c) => `
+    <div class="row ${c.cluster_id === selected ? "sel" : ""}" data-id="${esc(c.cluster_id)}">
+      <span class="rank">#${c.review_rank}</span>
+      <span><div class="cid">${esc(c.cluster_id)}</div><div class="sub">${c.members_now ?? c.wallets} wallets · ${day(c.first_funded_at)}</div></span>
+      <span>${c.case_status !== "none" ? `<span class="pill ${c.case_status}">${c.case_status}</span>` : ""}<span class="fam ${c.funding_evidence ? "F" : ""}" title="funding evidence">F</span><span class="fam ${c.behaviour_evidence ? "B" : ""}" title="behaviour evidence">B</span></span>
+    </div>`).join("") || `<div class="empty">No clusters in this band.</div>`;
+}
+
+$("#rows").addEventListener("click", (e) => {
+  const row = e.target.closest(".row");
+  if (row) openCluster(row.dataset.id);
+});
+document.querySelectorAll(".chip").forEach((chip) => chip.addEventListener("click", () => {
+  document.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === chip));
+  filter = chip.dataset.f; renderQueue();
+}));
+
+function md(text) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+  let html = "", list = false;
+  for (const line of text.split("\n")) {
+    if (line.startsWith("- ")) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(line.slice(2))}</li>`; continue; }
+    if (list) { html += "</ul>"; list = false; }
+    if (line.startsWith("### ")) html += `<h4>${inline(line.slice(4))}</h4>`;
+    else if (line.startsWith("> ")) html += `<blockquote>${inline(line.slice(2))}</blockquote>`;
+    else if (line.trim()) html += `<p>${inline(line)}</p>`;
+  }
+  return html + (list ? "</ul>" : "");
+}
+
+function strip(points, key, sig, signal, color, label) {
+  const W = 620, H = 74, pad = 8;
+  const pts = points.filter((p) => p[key]).map((p) => ({t: Date.parse(p[key] + "Z"), on: p.signals.includes(sig), removed: p.removed}));
+  if (!pts.length) return `<div class="sub">No ${label} times.</div>`;
+  let lo = Math.min(...pts.map((p) => p.t)), hi = Math.max(...pts.map((p) => p.t));
+  if (hi === lo) { lo -= 3.6e6; hi += 3.6e6; }
+  const x = (t) => pad + (t - lo) / (hi - lo) * (W - 2 * pad);
+  let band = "";
+  if (signal && signal.window_start) {
+    const a = x(Date.parse(signal.window_start + "Z")), b = x(Date.parse(signal.window_end + "Z"));
+    band = `<rect x="${Math.min(a, b)}" y="4" width="${Math.max(3, b - a)}" height="${H - 22}" fill="${color}" opacity=".14"/>`;
+  }
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const dots = pts.map((p) => `<circle cx="${x(p.t).toFixed(1)}" cy="${(10 + rnd() * (H - 34)).toFixed(1)}" r="2.6" fill="${p.on ? color : "#5b6372"}" opacity="${p.removed ? .25 : .85}"/>`).join("");
+  const fmt = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${band}${dots}
+    <line x1="${pad}" x2="${W - pad}" y1="${H - 16}" y2="${H - 16}" stroke="#262c37"/>
+    <text x="${pad}" y="${H - 4}">${fmt(lo)}</text><text x="${W - pad}" y="${H - 4}" text-anchor="end">${fmt(hi)}</text>
+    <text x="${W / 2}" y="${H - 4}" text-anchor="middle">${label}</text></svg>`;
+}
+
+async function openCluster(id) {
+  selected = id; renderQueue();
+  const detail = $("#detail");
+  detail.innerHTML = `<div class="empty">Loading ${esc(id)}…</div>`;
+  const base = `/api/objects/cluster/${encodeURIComponent(id)}`;
+  const [c, funder, sigs, members, cases, brief, tl] = await Promise.all([
+    api(base), api(`${base}/links/anchored_on`), api(`${base}/links/evidence`),
+    api(`${base}/links/members?limit=200`), api(`${base}/links/case`),
+    api(`/api/clusters/${id}/brief`), api(`/api/clusters/${id}/timeline`),
+  ]);
+  const f = funder.objects[0], signals = sigs.objects, kase = cases.objects[0];
+  const history = kase ? (await api(`/api/objects/case/${kase.id}/links/decisions?limit=200`)).objects : [];
+  const by = Object.fromEntries(signals.map((s) => [s.kind, s]));
+  const fam = (s) => s.family === "funding" ? "var(--funding)" : "var(--behaviour)";
+  detail.innerHTML = `
+    <h2>${esc(c.cluster_id)} ${c.case_status !== "none" ? `<span class="pill ${c.case_status}">${c.case_status}</span>` : ""}</h2>
+    <div class="meta">Rank #${c.review_rank} · ${c.members_now} of ${c.wallets} wallets · funded by <code title="${esc(f.address)}">${short(f.address)}</code>
+      ${f.is_wallet ? "(itself a LayerZero wallet)" : ""} · first funded ${day(c.first_funded_at)} to ${day(c.last_funded_at)}</div>
+    <h3>Evidence</h3>
+    <div class="cards">${signals.map((s) => `
+      <div class="card ${s.fired ? "fired" : ""}">
+        <div class="k"><b>${esc(s.kind)}</b><span class="sub" style="color:${fam(s)}">${s.family}</span></div>
+        <div class="bar"><i style="width:${(s.strength * 100).toFixed(1)}%;background:${fam(s)};opacity:${s.fired ? 1 : .45}"></i><span class="thr" style="left:50%" title="threshold"></span></div>
+        <div class="k" style="margin-top:6px"><span class="sub">${s.wallets_inside} / ${s.cluster_wallets} inside</span><span class="sub">${s.fired ? "fired" : "did not fire"}</span></div>
+        <div class="detail">${esc(s.detail)}</div>
+      </div>`).join("")}</div>
+    <h3>When it happened</h3>
+    <div class="panel">
+      ${strip(tl.points, "funded_at", "funding_burst", by.funding_burst, "var(--funding)", "first funding")}
+      ${strip(tl.points, "first_layerzero_at", "activity_sync", by.activity_sync, "var(--behaviour)", "first LayerZero message")}
+      <div class="legend"><span><span class="dot" style="background:var(--funding)"></span>inside the busiest funding hour</span>
+        <span><span class="dot" style="background:var(--behaviour)"></span>inside the busiest day of first use</span>
+        <span><span class="dot" style="background:#5b6372"></span>outside</span>${tl.sampled ? "<span>(sampled)</span>" : ""}</div>
+    </div>
+    <div class="twocol">
+      <div><h3>Brief</h3><div class="panel brief">${md(brief.markdown)}<div class="who">Drafted by ${esc(brief.drafted_by)}. ${brief.tool_calls.length} tool calls, all read-only.</div></div></div>
+      <div><h3>Decide</h3><div class="panel">
+        <textarea id="reason" placeholder="Reason, in a sentence. It is what an appeal will read."></textarea>
+        <div class="btns">
+          ${!kase ? `<button class="act primary" data-a="open_case">Open case</button>` : ""}
+          ${kase && kase.status === "open" ? `<button class="act danger" data-a="exclude_cluster">Exclude cluster</button><button class="act" data-a="clear_cluster">Clear cluster</button>` : ""}
+          ${kase && kase.status !== "open" ? `<button class="act" data-a="reopen_case">Reopen case</button>` : ""}
+        </div>
+        <div class="sub" style="margin-top:8px">Each button simulates first. Nothing is applied until you confirm.</div>
+        <div class="result" id="result"></div>
+      </div></div>
+    </div>
+    <h3>Wallets (${c.members_now})</h3>
+    <div class="panel" style="padding:0"><table>
+      <tr><th>Address</th><th>First funded</th><th>Amount (ETH)</th><th>First LayerZero</th><th>Signals</th><th></th></tr>
+      ${members.objects.map((w) => `<tr>
+        <td class="mono" title="${esc(w.address)}">${short(w.address)}</td><td class="mono">${when(w.funded_at)}</td>
+        <td class="mono">${w.amount_eth?.toFixed(6) ?? ""}</td><td class="mono">${when(w.first_layerzero_at)}</td>
+        <td>${(tl.points.find((p) => p.address === w.address)?.signals || []).map((k) => `<span class="sig ${k}">${k}</span>`).join("")}</td>
+        <td>${kase && kase.status === "open" ? `<span class="link" data-carve="${esc(w.address)}">carve out</span>` : esc(w.status)}</td></tr>`).join("")}
+    </table>${c.members_now > 200 ? `<div class="sub" style="padding:8px">First 200 shown.</div>` : ""}</div>
+    ${kase && kase.removed_wallets.length ? `<div class="sub" style="margin-top:6px">Carved out: ${kase.removed_wallets.map((a) => `<code>${short(a)}</code>`).join(", ")}</div>` : ""}
+    <h3>Case history</h3>
+    ${history.length ? `<div class="panel" style="padding:0"><table><tr><th>Decision</th><th>When (UTC)</th><th>Action</th><th>By</th><th>Reason</th></tr>
+      ${history.map((d) => `<tr><td class="mono">${d.id}</td><td class="mono">${when(d.at)}</td><td class="mono">${d.action}</td><td>${esc(d.actor)}</td><td>${esc(d.reason)}</td></tr>`).join("")}</table></div>`
+      : `<div class="sub">No case yet. Opening one changes nothing for any wallet.</div>`}`;
+
+  detail.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => act(b.dataset.a, {cluster_id: id})));
+  detail.querySelectorAll("[data-carve]").forEach((b) => b.addEventListener("click", () => act("remove_wallet", {cluster_id: id, address: b.dataset.carve})));
+}
+
+async function act(action, params) {
+  const reason = $("#reason")?.value.trim() || null;
+  const body = {...params, reason};
+  const out = $("#result");
+  const sim = await api(`/api/actions/${action}/simulate`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const failures = sim.failures.map((f) => `<div class="fail"><code>${f.precondition}</code> ${esc(f.message)}</div>`).join("");
+  out.innerHTML = `<div><b>${action}</b> simulated: ${sim.ok ? `<span class="pass">every precondition passes</span>` : "refused"}</div>${failures}
+    <pre>${esc(JSON.stringify(sim.diff, null, 2))}</pre>
+    ${sim.ok ? `<button class="act primary" id="confirm">Apply as ${esc(actorInput.value.trim() || "…")}</button>` : ""}`;
+  $("#confirm")?.addEventListener("click", async () => {
+    const actor = actorInput.value.trim();
+    if (!actor) { actorInput.focus(); out.insertAdjacentHTML("beforeend", `<div class="fail">Type your name at the top right first. It goes on the decision.</div>`); return; }
+    const res = await api(`/api/actions/${action}/apply`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...body, actor})});
+    if (!res.ok) { out.innerHTML = res.failures.map((f) => `<div class="fail"><code>${f.precondition}</code> ${esc(f.message)}</div>`).join(""); return; }
+    await loadQueue(); await openCluster(params.cluster_id);
+    $("#result").innerHTML = `<div class="pass">Applied as ${res.decision_id}.</div>`;
+  });
+}
+
+async function showLog() {
+  const log = await api("/api/decisions?limit=200");
+  $("#logview").innerHTML = `<h3>Decision log · ${log.total} decisions, newest first, append-only</h3>
+    ${log.total ? `<div class="panel" style="padding:0"><table><tr><th>Decision</th><th>When (UTC)</th><th>Action</th><th>Case</th><th>By</th><th>Reason</th></tr>
+    ${log.decisions.map((d) => `<tr><td class="mono">${d.id}</td><td class="mono">${when(d.at)}</td><td class="mono">${d.action}</td>
+      <td class="mono"><span class="link" data-c="${esc(d.cluster_id)}">${d.case_id}</span></td><td>${esc(d.actor)} <span class="sub">(${d.actor_kind})</span></td><td>${esc(d.reason)}</td></tr>`).join("")}
+    </table></div>` : `<div class="empty">No decisions yet.</div>`}`;
+  $("#logview").querySelectorAll("[data-c]").forEach((el) => el.addEventListener("click", () => { tab("desk"); openCluster(el.dataset.c); }));
+}
+
+async function showOntology() {
+  const o = await api("/api/ontology");
+  $("#ontoview").innerHTML = `<h3>Object types</h3><div class="onto">${o.object_types.map((t) => `
+      <div class="card"><h5>${t.name}</h5><div class="sub">${esc(t.summary)}</div>
+      <div class="props" style="margin-top:8px">${t.properties.join(" · ")}</div>
+      <div class="sub" style="margin-top:8px">links: ${t.links.map((l) => `<code>${l}</code>`).join(", ")}</div></div>`).join("")}</div>
+    <h3>Links</h3><div class="panel" style="padding:0"><table><tr><th>Link</th><th>From</th><th>To</th><th>Inverse</th><th>Meaning</th></tr>
+    ${o.links.map((l) => `<tr><td class="mono">${l.name}</td><td class="mono">${l.source}</td><td class="mono">${l.target}${l.many ? "[]" : ""}</td><td class="mono">${l.inverse}</td><td>${esc(l.meaning)}</td></tr>`).join("")}</table></div>
+    <h3>Action types</h3><div class="panel" style="padding:0"><table><tr><th>Action</th><th>Parameters</th><th>Preconditions</th><th></th></tr>
+    ${o.action_types.map((a) => `<tr><td class="mono">${a.name}</td><td class="mono">${a.parameters.join(", ")}</td><td class="mono">${a.preconditions.join(", ")}</td><td>${esc(a.summary)}</td></tr>`).join("")}</table></div>
+    <div class="sub" style="margin-top:10px">Applying any action also requires <code>actor_is_human</code>. The agent's tools: ${o.agent_tools.map((t) => `<code>${t}</code>`).join(", ")}.</div>`;
+}
+
+function tab(name) {
+  document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  $("#deskview").classList.toggle("hidden", name !== "desk");
+  $("#logviewwrap").classList.toggle("hidden", name !== "log");
+  $("#ontoviewwrap").classList.toggle("hidden", name !== "onto");
+  if (name === "log") showLog();
+  if (name === "onto") showOntology();
+}
+document.querySelectorAll("nav.tabs button").forEach((b) => b.addEventListener("click", () => tab(b.dataset.tab)));
+
+loadQueue().then(() => { const first = queue.find((c) => c.families === 2); if (first) openCluster(first.cluster_id); });
+</script>
+</body>
+</html>
