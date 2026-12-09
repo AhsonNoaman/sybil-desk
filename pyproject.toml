@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sybildesk"
+version = "0.1.0"
+description = "A review desk for airdrop sybil clusters, measured against LayerZero's published exclusions"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=1.1",
+    "fastapi>=0.110",
+    "pydantic>=2.7",
+    "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = [
+    # The test client. Starlette 1.x reads `httpx2` and warns on plain `httpx`.
+    "httpx2>=2.0",
+    "mypy>=1.10",
+    "pytest>=8.0",
+    "ruff>=0.4",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sybildesk"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src/sybildesk", "tests", "scripts"]
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["duckdb.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "SIM", "RUF"]
+# The eval document writes multiples as 2.9×, deliberately.
+allowed-confusables = ["×"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers"

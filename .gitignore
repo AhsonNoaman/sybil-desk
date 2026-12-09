@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.env
+
+# The source files are fetched from a pinned commit and verified by hash, never
+# committed: their terms of use are not documented (docs/data.md). Every database
+# is rebuilt from them by `make build`.
+data/raw/*
+!data/raw/.gitkeep
+data/*.duckdb
+data/*.duckdb.wal
+data/*.building
+
+# `make demo` builds the synthetic fixture here, with a decision log of its own.
+data/demo/
+
+# Decisions made while trying the desk locally. A real deployment would keep this
+# log somewhere durable and backed up; a clone starts with an empty one.
+data/decisions.jsonl
