@@ -6,7 +6,7 @@ What the desk would flag, compared with what LayerZero listed. Written by `make 
 
 A wallet is *listed* if it is on either of LayerZero's published lists: the initial list (34,545 of the desk's 434,786 wallets) or the bounty list (18,211). The two share no address. Together they list 52,756 wallets, a base rate of 12.1%.
 
-Listed is not the same as sybil. Appeals reversed some entries, and the bounty existed because LayerZero knew its own list had missed wallets. So the measure throughout is **agreement** with a careful outside reviewer, not precision: a flag the lists do not contain is unconfirmed, not wrong, and a listed wallet the desk does not flag may have been listed for a reason this data cannot show.
+Listed is not the same as sybil. The bounty existed because LayerZero knew its own list had missed wallets, and both lists were drawn with evidence this data does not hold, such as activity on other chains. So the measure throughout is **agreement** with a careful outside reviewer, not precision: a flag the lists do not contain is unconfirmed, not wrong, and a listed wallet the desk does not flag may have been listed for a reason this data cannot show.
 
 The desk never opens the answer key. Only this eval holds both databases at once.
 

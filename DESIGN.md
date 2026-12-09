@@ -31,8 +31,8 @@ Excluding too little pays the farms, and the real users who were supposed to rec
 supply notice. Excluding too much is worse in a way that is easy to underweight: a person who
 used the protocol in good faith loses an allocation, finds out in public, and appeals. Every
 wrong exclusion becomes a support ticket, a forum thread, and an argument that the whole list is
-arbitrary. LayerZero's own process ran a self-report window, a community bounty and an appeals
-route, which says how seriously it took both errors.
+arbitrary. LayerZero's own process added a self-report window and a paid community bounty to
+its own list, which says how hard the first error is to avoid.
 
 What that reviewer needs is not a score per wallet. It is a queue of claims, each claim a group
 of wallets with the evidence that one operator controls them, ordered so the strongest claims

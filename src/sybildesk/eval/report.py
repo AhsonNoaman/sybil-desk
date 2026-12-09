@@ -106,8 +106,9 @@ def render(r: dict[str, Any]) -> str:
         f"({num(u['bounty'])}). The two share no address. Together they list {num(u['listed'])} "
         f"wallets, a base rate of {pct(u['base_rate'])}.",
         "",
-        "Listed is not the same as sybil. Appeals reversed some entries, and the bounty existed "
-        "because LayerZero knew its own list had missed wallets. So the measure throughout is "
+        "Listed is not the same as sybil. The bounty existed because LayerZero knew its own list "
+        "had missed wallets, and both lists were drawn with evidence this data does not hold, "
+        "such as activity on other chains. So the measure throughout is "
         "**agreement** with a careful outside reviewer, not precision: a flag the lists do not "
         "contain is unconfirmed, not wrong, and a listed wallet the desk does not flag may have "
         "been listed for a reason this data cannot show.",

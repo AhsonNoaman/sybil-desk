@@ -5,9 +5,10 @@ both at once: it attaches them read-only to an in-memory connection and compares
 what the desk would flag with what LayerZero listed.
 
 "Listed" means on either of LayerZero's published lists. It is not ground truth.
-LayerZero's lists contain mistakes in both directions (appeals reversed some
-entries, and bounty hunters were paid to find what it missed), so the measure
-here is agreement with a careful outside reviewer, not precision. A flag the
+LayerZero's lists are one reviewer's judgement: the bounty existed because the
+first list had missed wallets, and both were drawn with evidence this data does
+not hold. So the measure here is agreement with a careful outside reviewer, not
+precision. A flag the
 lists do not contain is unconfirmed, not wrong.
 """
 
