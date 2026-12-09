@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sybil-desk: the clusters, and what LayerZero made of them</title>
+<meta name="description" content="Every shared-funder cluster in LayerZero's pre-airdrop activity, drawn as a dandelion and scored against the sybil lists LayerZero published.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --panel: #f7f6f4; --ink: #1b1b1b; --muted: #666666; --faint: #8f8f8f;
+  --rule: #e6e5e3; --grid: #efeeec; --axis: #c2c2c2;
+  --em: #2f4a72; --deem: #c9c8c6; --onem: #ffffff;
+  --initial: #257de0; --bounty: #f47230; --unlisted: #b5b3b0;
+  --stalk: #1b1b1b; --centre: #1b1b1b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #151412; --panel: #1c1b19; --ink: #e9e7e4; --muted: #a29e98; --faint: #77726c;
+    --rule: #302e2b; --grid: #262422; --axis: #474542;
+    --em: #93b2dd; --deem: #4a4845; --onem: #151412;
+    --initial: #338ced; --bounty: #e76624; --unlisted: #7d7872;
+    --stalk: #e9e7e4; --centre: #e9e7e4;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151412; --panel: #1c1b19; --ink: #e9e7e4; --muted: #a29e98; --faint: #77726c;
+  --rule: #302e2b; --grid: #262422; --axis: #474542;
+  --em: #93b2dd; --deem: #4a4845; --onem: #151412;
+  --initial: #338ced; --bounty: #e76624; --unlisted: #7d7872;
+  --stalk: #e9e7e4; --centre: #e9e7e4;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+a { color: inherit; text-underline-offset: 2px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; }
+.top { display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+       color: var(--muted); margin-bottom: 26px; gap: 12px; }
+.top .links { display: flex; gap: 16px; align-items: center; }
+h1 { font-size: 27px; font-weight: 600; margin: 0 0 10px; letter-spacing: -0.015em; line-height: 1.2; }
+h2 { font-size: 19px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; }
+h3 { font-size: 12px; font-weight: 600; margin: 0 0 8px; text-transform: uppercase;
+     letter-spacing: 0.07em; color: var(--muted); }
+p { margin: 0 0 12px; }
+.lede { color: var(--muted); max-width: 72ch; font-size: 15.5px; }
+.note { font-size: 13.5px; color: var(--muted); max-width: 76ch; }
+section { margin-top: 48px; padding-top: 30px; border-top: 1px solid var(--rule); }
+code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--panel);
+       padding: 1px 5px; border-radius: 3px; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, a:focus-visible {
+  outline: 2px solid var(--em); outline-offset: 2px; }
+.num, td, .tick { font-variant-numeric: tabular-nums; }
+
+/* stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 26px 0 4px; }
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile { background: var(--panel); border-radius: 8px; padding: 14px 16px 13px; }
+.tile .label { font-size: 12.5px; color: var(--muted); }
+.tile .value { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin: 4px 0 2px; }
+.tile .sub { font-size: 12.5px; color: var(--muted); }
+
+/* chips and toggles: one row above what they scope */
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 18px 0 16px; }
+.chip { font-size: 13px; padding: 5px 12px; cursor: pointer; border: 1px solid var(--rule);
+        background: var(--bg); border-radius: 100px; color: var(--muted); }
+.chip[aria-pressed="true"] { color: var(--onem); background: var(--em); border-color: var(--em); }
+.chip .count { opacity: 0.75; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.spacer { flex: 1; }
+.ghost { font-size: 13px; padding: 5px 12px; cursor: pointer; border: 1px solid var(--rule);
+         background: var(--bg); border-radius: 6px; color: var(--muted); }
+.ghost[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+
+/* the key */
+.key { display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 13px; color: var(--muted);
+       margin: 14px 0 0; align-items: center; }
+.key span { display: inline-flex; align-items: center; gap: 7px; }
+.key svg { flex: none; }
+
+/* the field of dandelions */
+.field { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 26px; align-items: start; }
+@media (max-width: 900px) { .field { grid-template-columns: 1fr; } .panel { order: -1; position: static; } }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 4px; }
+.cell { border: 0; background: none; padding: 4px 0 6px; cursor: pointer; border-radius: 8px;
+        display: flex; flex-direction: column; align-items: center; }
+.cell:hover { background: var(--panel); }
+.cell[aria-current="true"] { background: var(--panel); box-shadow: inset 0 0 0 1px var(--rule); }
+.cell canvas { display: block; }
+.cell .cap { font-size: 11.5px; color: var(--muted); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.cell .cap b { color: var(--ink); font-weight: 600; }
+.empty { color: var(--muted); font-size: 14px; padding: 20px 0; }
+
+.panel { position: sticky; top: 16px; background: var(--panel); border-radius: 10px; padding: 16px 18px 18px; }
+.panel .head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.panel .id { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+.panel .rank { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.pill { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 100px;
+        border: 1px solid var(--rule); color: var(--muted); margin: 6px 0 0; }
+.pill.on { border-color: var(--ink); color: var(--ink); }
+.big { display: flex; justify-content: center; margin: 10px 0 6px; position: relative; }
+.facts { font-size: 13.5px; }
+.facts p { margin: 0 0 10px; }
+.sig { margin: 0 0 11px; }
+.sig .line { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.sig .name { font-weight: 600; }
+.sig .state { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.sig .state.fires { color: var(--ink); }
+.sig .what { font-size: 12.5px; color: var(--muted); }
+.meter { position: relative; height: 6px; border-radius: 3px; background: var(--grid); margin: 5px 0 3px; }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--deem); }
+.meter i.fires { background: var(--em); }
+.meter b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: 1px; }
+.verdict { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin: 4px 0 10px; }
+.verdict span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--ink); text-decoration: underline;
+           text-underline-offset: 2px; cursor: pointer; font-size: inherit; }
+
+/* tables */
+.tablewrap { overflow-x: auto; margin-top: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th { font-weight: 600; color: var(--muted); font-size: 12px; }
+tr.sel td { background: var(--panel); }
+
+/* charts */
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+@media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart h3 { margin-bottom: 2px; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.axis { stroke: var(--axis); stroke-width: 1; }
+.tick { fill: var(--muted); font-size: 11px; }
+.lbl { fill: var(--ink); font-size: 12.5px; }
+.lbl.muted { fill: var(--muted); }
+.val { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
+.ref { stroke: var(--muted); stroke-width: 1; }
+.reflbl { fill: var(--muted); font-size: 11px; }
+.whisker { stroke: var(--ink); stroke-width: 1.5; }
+.hit { fill: transparent; cursor: default; }
+.hit:focus { outline: none; }
+.hit:focus-visible + .focusring { stroke: var(--ink); }
+.slider { display: grid; grid-template-columns: 320px 1fr; gap: 28px; align-items: start; margin-top: 16px; }
+@media (max-width: 860px) { .slider { grid-template-columns: 1fr; } }
+input[type=range] { width: 100%; accent-color: var(--em); margin: 10px 0 2px; }
+.stops { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.readout { background: var(--panel); border-radius: 8px; padding: 14px 16px; }
+.readout .value { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.readout .sub { font-size: 12.5px; color: var(--muted); }
+.readout hr { border: 0; border-top: 1px solid var(--rule); margin: 12px 0; }
+.readout .sentence { font-size: 13.5px; }
+
+.tip { position: fixed; z-index: 10; pointer-events: none; background: var(--bg); color: var(--ink);
+       border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; font-size: 12.5px;
+       box-shadow: 0 4px 14px rgba(0,0,0,0.12); max-width: 280px; line-height: 1.45; }
+.tip[hidden] { display: none; }
+.tip strong { font-weight: 600; font-size: 13px; }
+.tip .muted { color: var(--muted); }
+footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--muted); }
+footer p { max-width: 80ch; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media (forced-colors: active) { .meter i, .meter b { forced-color-adjust: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <span><b>sybil-desk</b>: a review desk for airdrop sybil clusters</span>
+    <span class="links">
+      <a href="https://github.com/AhsonNoaman/sybil-desk">Source</a>
+      <a href="https://github.com/AhsonNoaman/sybil-desk/blob/main/docs/eval.md">The eval</a>
+      <button class="ghost" id="theme" type="button" aria-label="Switch between light and dark">Dark</button>
+    </span>
+  </div>
+
+  <h1>The clusters, and what LayerZero made of them</h1>
+  <p class="lede" id="lede"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <section id="clusters">
+    <h2>1. Every cluster, drawn as a dandelion</h2>
+    <p class="note">Each dandelion is one cluster: the dot in the middle is the address that first
+      funded every wallet in it, and each seed is one of those wallets, placed around the head in the
+      order they were funded. The desk sees the shape. The colours are LayerZero's verdict, which
+      the desk never sees. A cluster both signal families describe looks like an intact
+      dandelion clock; an ordinary shared funder looks blown.</p>
+    <div class="key" id="key"></div>
+    <div class="controls" id="bands" role="group" aria-label="Which clusters to show"></div>
+    <div class="field">
+      <div>
+        <div class="grid" id="grid" role="list" aria-label="Clusters, in review order"></div>
+        <div class="tablewrap" id="clustertable" hidden></div>
+      </div>
+      <aside class="panel" id="panel" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section id="threshold">
+    <h2>2. Drag the threshold</h2>
+    <p class="note" id="threshold-note"></p>
+    <div class="slider">
+      <div>
+        <label for="tau" class="note">A signal fires when at least this share of a cluster's wallets falls inside it</label>
+        <input type="range" id="tau" min="0" max="5" step="1" value="2">
+        <div class="stops" id="stops"></div>
+        <div class="readout" id="readout" style="margin-top:14px"></div>
+      </div>
+      <div>
+        <div class="controls" style="margin-top:0"><span class="spacer"></span>
+          <button class="ghost" type="button" data-table="sweep" aria-pressed="false">Table</button></div>
+        <div class="charts" id="sweep-charts"></div>
+        <div class="tablewrap" id="sweep-table" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="policies">
+    <h2>3. The rule against simpler ones</h2>
+    <p class="note" id="policies-note"></p>
+    <div class="controls"><span class="spacer"></span>
+      <button class="ghost" type="button" data-table="policies" aria-pressed="false">Table</button></div>
+    <div class="chart" id="policies-chart"></div>
+    <div class="tablewrap" id="policies-table" hidden></div>
+  </section>
+
+  <section id="premise">
+    <h2>4. What the desk cannot see</h2>
+    <p class="note" id="premise-note"></p>
+    <div class="controls"><span class="spacer"></span>
+      <button class="ghost" type="button" data-table="premise" aria-pressed="false">Table</button></div>
+    <div class="chart" id="premise-chart"></div>
+    <div class="tablewrap" id="premise-table" hidden></div>
+  </section>
+
+  <footer>
+    <p>Built by <code>scripts/build_explorer.py</code> from the desk's database and the eval's
+      results file, so every number here is the same one the eval reports. No wallet address is
+      embedded: a seed is two characters, and a cluster is named by an id that carries the first ten
+      hex digits of its funder. The source files are the public ones in
+      <a href="https://github.com/scottonchain/layerzero_xgboost">scottonchain/layerzero_xgboost</a>,
+      pinned to one commit and checked by hash before anything is built.</p>
+    <p>Agreement is not precision. LayerZero's lists are one team's judgement under its own
+      constraints, and a wallet missing from them is not thereby shown to be a person.</p>
+  </footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const R = DATA.results;
+const CLUSTERS = DATA.clusters;
+const STEPS = DATA.steps, FAR = DATA.far_hours;
+const B36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+const INITIAL = 1, BOUNTY = 2, BURST = 4, AMOUNT = 8;
+const SIGNALS = [
+  ["funding_burst", "Funding burst", "funding"],
+  ["same_amount", "Same amount", "funding"],
+  ["activity_sync", "Activity sync", "behaviour"],
+];
+const THRESHOLD = Number(DATA.parameters.evidence_threshold);
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n).toLocaleString("en-GB");
+const pct = (x, d = 1) => (x == null ? "n/a" : (x * 100).toFixed(d) + "%");
+const pctSmall = (x) => (x != null && x > 0 && x < 0.0005 ? "<0.1%" : pct(x));
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function s(tag, attrs, parent) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "text") e.textContent = v; else e.setAttribute(k, v);
+  }
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+/* ---------- tooltip: enhances, never gates; every value is also in a table ---------- */
+const tip = $("tip");
+function showTip(lines, x, y) {
+  tip.replaceChildren();
+  lines.forEach((ln, i) => {
+    const d = h("div", { class: i === 0 ? "" : "muted" });
+    if (i === 0) d.append(h("strong", { text: ln })); else d.textContent = ln;
+    tip.append(d);
+  });
+  tip.hidden = false;
+  const w = tip.offsetWidth, ht = tip.offsetHeight;
+  const left = Math.min(window.innerWidth - w - 8, x + 14);
+  const top = y + ht + 18 > window.innerHeight ? y - ht - 12 : y + 14;
+  tip.style.left = Math.max(8, left) + "px";
+  tip.style.top = Math.max(8, top) + "px";
+}
+function hideTip() { tip.hidden = true; }
+function tipAt(el, lines) {
+  const r = el.getBoundingClientRect();
+  showTip(lines, r.left + r.width / 2, r.top + r.height / 2);
+}
+
+/* ---------- the lede and the tiles ---------- */
+function band(c) { return c.fam === 2 ? "flagged" : c.fam === 1 ? "one" : "none"; }
+const U = R.universe, P = R.policies;
+const gated = P.both_families.all, naive = P.shared_funder.all;
+const totalWallets = CLUSTERS.reduce((a, c) => a + c.n, 0);
+$("lede").textContent =
+  "Before its June 2024 airdrop, LayerZero named the wallets it would exclude as sybils: an initial " +
+  "list of its own, published in May, and a second built from community bounty reports. Of the " + fmt(U.wallets) +
+  " wallets that used LayerZero before the snapshot, " + fmt(U.initial) + " are on the first and " +
+  fmt(U.bounty) + " on the second. The desk never sees either list. It groups wallets by the " +
+  "address that first funded them, keeps the groups of ten or more funded by something other " +
+  "than an exchange, bridge or other labelled service, and checks each for two families of " +
+  "evidence: wallets funded together, and wallets that started using LayerZero together. A " +
+  "cluster is flagged only when both fire, and only a named person can exclude it.";
+const tiles = [
+  ["Clusters in the queue", fmt(CLUSTERS.length), fmt(totalWallets) + " wallets"],
+  ["Flagged by the rule", fmt(gated.clusters), fmt(gated.wallets) + " wallets; both families fire"],
+  ["Of the flagged wallets, on LayerZero's lists", pct(gated.agreement),
+   "against " + pct(U.base_rate) + " of all wallets"],
+  ["Of everything LayerZero listed, inside any cluster", pct(naive.share_of_listed),
+   "most listed wallets were funded by an exchange"],
+];
+for (const [label, value, sub] of tiles) {
+  $("tiles").append(h("div", { class: "tile" },
+    h("div", { class: "label", text: label }), h("div", { class: "value", text: value }),
+    h("div", { class: "sub", text: sub })));
+}
+
+/* ---------- the dandelion ---------- */
+function decode(c) {
+  if (c._seeds) return c._seeds;
+  const out = new Array(c.n);
+  for (let i = 0; i < c.n; i++) {
+    out[i] = { step: B36.indexOf(c.s[2 * i]), flags: parseInt(c.s[2 * i + 1], 16) };
+  }
+  c._seeds = out;
+  return out;
+}
+function geometry(c, size) {
+  const t = Math.max(0, Math.min(1, Math.log10(c.n / 10) / Math.log10(750)));
+  return { cx: size / 2, cy: size / 2, head: size * (0.21 + 0.06 * t), outer: size * 0.48 };
+}
+function seedXY(g, i, n, step) {
+  const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+  const r = step === 0 ? g.head : g.head + ((g.outer - g.head) * step) / STEPS;
+  return [g.cx + r * Math.cos(a), g.cy + r * Math.sin(a)];
+}
+function palette() {
+  return { initial: css("--initial"), bounty: css("--bounty"), none: css("--unlisted"),
+           stalk: css("--stalk"), centre: css("--centre"), bg: css("--panel") };
+}
+function sizeCanvas(cv, size) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(size * dpr); cv.height = Math.round(size * dpr);
+  cv.style.width = size + "px"; cv.style.height = size + "px";
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+function drawDandelion(cv, c, size, big) {
+  const ctx = sizeCanvas(cv, size), col = palette(), seeds = decode(c), n = c.n;
+  const g = geometry(c, size);
+  const xy = seeds.map((sd, i) => seedXY(g, i, n, sd.step));
+  ctx.lineCap = "round";
+  ctx.strokeStyle = col.stalk;
+  ctx.lineWidth = big ? 0.7 : 0.55;
+  ctx.globalAlpha = Math.max(0.06, Math.min(0.5, 1.5 / Math.sqrt(n)));
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    if (!(seeds[i].flags & BURST)) continue;
+    ctx.moveTo(g.cx, g.cy); ctx.lineTo(xy[i][0], xy[i][1]);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  const base = n <= 30 ? 2.3 : n <= 120 ? 1.8 : n <= 600 ? 1.3 : 1.0;
+  const rad = big ? base * 1.7 : base;
+  const ring = big ? 1.5 : 1;
+  for (const pass of [0, BOUNTY, INITIAL]) {
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const f = seeds[i].flags & 3;
+      const who = f === 0 ? 0 : f & INITIAL ? INITIAL : BOUNTY;
+      if (who !== pass) continue;
+      ctx.moveTo(xy[i][0] + rad, xy[i][1]);
+      ctx.arc(xy[i][0], xy[i][1], rad, 0, 2 * Math.PI);
+    }
+    if (pass !== 0) { ctx.lineWidth = ring * 2; ctx.strokeStyle = col.bg; ctx.stroke(); }
+    ctx.fillStyle = pass === 0 ? col.none : pass === INITIAL ? col.initial : col.bounty;
+    ctx.fill();
+  }
+  ctx.fillStyle = col.centre;
+  ctx.beginPath(); ctx.arc(g.cx, g.cy, big ? 4 : 2.4, 0, 2 * Math.PI); ctx.fill();
+  return { g, xy, rad };
+}
+
+/* ---------- the key ---------- */
+function keyIcon(kind) {
+  const v = s("svg", { width: 26, height: 18, viewBox: "0 0 26 18", "aria-hidden": "true" });
+  if (kind === "stalk") {
+    s("line", { x1: 3, y1: 15, x2: 21, y2: 4, stroke: "var(--stalk)", "stroke-width": 1, opacity: 0.6 }, v);
+    s("circle", { cx: 3, cy: 15, r: 2.4, fill: "var(--centre)" }, v);
+    s("circle", { cx: 21, cy: 4, r: 3, fill: "var(--unlisted)" }, v);
+  } else if (kind === "ring") {
+    s("circle", { cx: 13, cy: 9, r: 7, fill: "none", stroke: "var(--axis)", "stroke-width": 1 }, v);
+    s("circle", { cx: 13, cy: 2, r: 2.4, fill: "var(--unlisted)" }, v);
+    s("circle", { cx: 20, cy: 9, r: 2.4, fill: "var(--unlisted)" }, v);
+    s("circle", { cx: 24, cy: 16, r: 2.4, fill: "var(--unlisted)" }, v);
+  } else {
+    s("circle", { cx: 13, cy: 9, r: 4.5, fill: "var(--" + kind + ")" }, v);
+  }
+  return v;
+}
+for (const [kind, text] of [
+  ["stalk", "Stalk: funded inside the cluster's busiest hour"],
+  ["ring", "On the ring: first LayerZero message on the cluster's busiest day; further out, further from it"],
+  ["initial", "On LayerZero's own list"],
+  ["bounty", "Reported in the bounty"],
+  ["unlisted", "On neither list"],
+]) {
+  const sp = h("span", {}, keyIcon(kind), text);
+  $("key").append(sp);
+}
+
+/* ---------- bands, grid, panel, table ---------- */
+const BANDS = [
+  ["flagged", "Flagged by the rule"],
+  ["one", "One family fires"],
+  ["none", "Neither fires"],
+  ["all", "All clusters"],
+];
+const state = { band: "flagged", selected: CLUSTERS.length ? CLUSTERS[0].id : null, table: false };
+const byId = Object.fromEntries(CLUSTERS.map((c) => [c.id, c]));
+const CELL = 100;
+
+for (const [key, label] of BANDS) {
+  const count = key === "all" ? CLUSTERS.length : CLUSTERS.filter((c) => band(c) === key).length;
+  const b = h("button", { class: "chip", type: "button", "data-band": key, "aria-pressed": String(key === state.band) },
+    label, h("span", { class: "count", text: fmt(count) }));
+  b.addEventListener("click", () => { state.band = key; renderBand(); });
+  $("bands").append(b);
+}
+$("bands").append(h("span", { class: "spacer" }));
+const tableBtn = h("button", { class: "ghost", type: "button", "aria-pressed": "false" }, "Table");
+tableBtn.addEventListener("click", () => {
+  state.table = !state.table; tableBtn.setAttribute("aria-pressed", String(state.table)); renderBand();
+});
+$("bands").append(tableBtn);
+
+function familiesText(c) {
+  return c.fam === 2 ? "both families fire" : c.fam === 1
+    ? (c.fe ? "only the funding family fires" : "only the behaviour family fires") : "neither family fires";
+}
+function listedOf(c) { return c.li + c.lb; }
+
+const observer = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    const cell = e.target, cv = cell.querySelector("canvas");
+    if (e.isIntersecting) {
+      if (!cell._drawn) { drawDandelion(cv, byId[cell.dataset.id], CELL, false); cell._drawn = true; }
+    } else if (cell._drawn) {
+      cv.width = 0; cv.height = 0; cell._drawn = false;
+    }
+  }
+}, { rootMargin: "900px 0px" });
+
+function cellFor(c) {
+  const cv = h("canvas", { "aria-hidden": "true" });
+  cv.style.width = CELL + "px"; cv.style.height = CELL + "px";
+  const label = "Rank " + c.r + ", " + c.id + ": " + fmt(c.n) + " wallets, " + familiesText(c) +
+    "; LayerZero listed " + fmt(listedOf(c)) + " (" + pct(listedOf(c) / c.n, 0) + ")";
+  const cell = h("button", { class: "cell", type: "button", role: "listitem", "data-id": c.id, "aria-label": label },
+    cv, h("span", { class: "cap" }, h("b", { text: "#" + c.r }), " · " + fmt(c.n)));
+  const lines = () => ["#" + c.r + "  " + c.id, fmt(c.n) + " wallets; " + familiesText(c),
+    "LayerZero listed " + fmt(listedOf(c)) + " (" + pct(listedOf(c) / c.n) + ")"];
+  cell.addEventListener("pointermove", (ev) => showTip(lines(), ev.clientX, ev.clientY));
+  cell.addEventListener("pointerleave", hideTip);
+  cell.addEventListener("focus", () => tipAt(cell, lines()));
+  cell.addEventListener("blur", hideTip);
+  cell.addEventListener("click", () => select(c.id, true));
+  return cell;
+}
+
+function visible() {
+  return state.band === "all" ? CLUSTERS : CLUSTERS.filter((c) => band(c) === state.band);
+}
+
+function renderBand() {
+  for (const b of $("bands").querySelectorAll(".chip")) {
+    b.setAttribute("aria-pressed", String(b.dataset.band === state.band));
+  }
+  const list = visible();
+  if (list.length && !list.some((c) => c.id === state.selected)) state.selected = list[0].id;
+  observer.disconnect();
+  const grid = $("grid");
+  grid.replaceChildren();
+  grid.hidden = state.table;
+  $("clustertable").hidden = !state.table;
+  if (!list.length) grid.append(h("p", { class: "empty", text: "No clusters in this band." }));
+  if (state.table) renderClusterTable(list);
+  else {
+    for (const c of list) {
+      const cell = cellFor(c);
+      if (c.id === state.selected) cell.setAttribute("aria-current", "true");
+      grid.append(cell);
+      observer.observe(cell);
+    }
+  }
+  renderPanel();
+}
+
+function renderClusterTable(list) {
+  const t = h("table");
+  const head = ["Rank", "Cluster", "Wallets", "Funding burst", "Same amount", "Activity sync",
+    "Families", "Own list", "Bounty", "Listed"];
+  t.append(h("thead", {}, h("tr", {}, ...head.map((x, i) => h("th", { class: i === 1 ? "l" : "", text: x })))));
+  const body = h("tbody");
+  for (const c of list) {
+    const tr = h("tr", { class: c.id === state.selected ? "sel" : "" },
+      h("td", { text: String(c.r) }), h("td", { class: "l" }, h("code", { text: c.id })),
+      h("td", { text: fmt(c.n) }),
+      ...c.sig.map((sg) => h("td", { text: fmt(sg[0]) + " (" + pct(sg[1], 0) + ")" + (sg[2] ? " fires" : "") })),
+      h("td", { text: String(c.fam) }), h("td", { text: fmt(c.li) }), h("td", { text: fmt(c.lb) }),
+      h("td", { text: pct(listedOf(c) / c.n) }));
+    tr.addEventListener("click", () => select(c.id, false));
+    body.append(tr);
+  }
+  t.append(body);
+  $("clustertable").replaceChildren(t);
+}
+
+function select(id, scroll) {
+  state.selected = id;
+  for (const cell of $("grid").querySelectorAll(".cell")) {
+    if (cell.dataset.id === id) cell.setAttribute("aria-current", "true");
+    else cell.removeAttribute("aria-current");
+  }
+  if (state.table) renderClusterTable(visible());
+  renderPanel();
+  if (scroll && window.matchMedia("(max-width: 900px)").matches) {
+    $("panel").scrollIntoView({ block: "start" });
+  }
+}
+
+function hoursText(step) {
+  const hrs = FAR * ((step - 0.5) / STEPS) ** 2;
+  if (hrs < 1) return "under an hour";
+  if (hrs < 48) return "about " + Math.round(hrs) + " hours";
+  if (hrs < 24 * 60) return "about " + Math.round(hrs / 24) + " days";
+  return "about " + Math.round(hrs / (24 * 30.4)) + " months";
+}
+
+function signalText(c, k) {
+  const [inside, strength] = c.sig[k];
+  const of = fmt(inside) + " of " + fmt(c.n);
+  if (k === 0) return of + " first funded within one hour" + (c.wb ? ", from " + c.wb + " UTC" : "");
+  if (k === 1) return of + " sent exactly the same first amount" + (c.amt ? " (" + c.amt + " ETH)" : "");
+  return of + " sent their first LayerZero message within one day" + (c.ws ? ", from " + c.ws + " UTC" : "");
+}
+
+let panelHit = null;
+function renderPanel() {
+  const p = $("panel");
+  p.replaceChildren();
+  const c = byId[state.selected];
+  if (!c) return;
+  const pill = h("span", { class: "pill" + (c.fam === 2 ? " on" : ""),
+    text: c.fam === 2 ? "Flagged: " + familiesText(c) : "Not flagged: " + familiesText(c) });
+  p.append(h("div", { class: "head" }, h("span", { class: "rank", text: "#" + c.r }), h("span", { class: "id", text: c.id })), pill);
+  const size = Math.min(300, p.clientWidth - 36 || 300);
+  const cv = h("canvas", { role: "img", "aria-label": "Dandelion for " + c.id + ". Hover a seed for that wallet." });
+  const bigWrap = h("div", { class: "big" }, cv);
+  p.append(bigWrap);
+  panelHit = { c, size, ...drawDandelion(cv, c, size, true) };
+  cv.addEventListener("pointermove", (ev) => seedTip(ev, cv));
+  cv.addEventListener("pointerleave", hideTip);
+
+  const facts = h("div", { class: "facts" });
+  const when = c.f0 === c.f1 ? "first funded on " + c.f0 : "first funded between " + c.f0 + " and " + c.f1;
+  facts.append(h("p", { text: fmt(c.n) + " wallets, " + when + "." + (c.fw ? " The funder used LayerZero itself." : "") }));
+  SIGNALS.forEach(([key, name, family], k) => {
+    const [, strength, fired] = c.sig[k];
+    const meter = h("div", { class: "meter", role: "img",
+      "aria-label": name + ": " + pct(strength, 0) + " of wallets, threshold " + pct(THRESHOLD, 0) });
+    const fill = h("i", { class: fired ? "fires" : "" }); fill.style.width = (strength * 100).toFixed(1) + "%";
+    const mark = h("b"); mark.style.left = "calc(" + (THRESHOLD * 100) + "% - 1px)";
+    meter.append(fill, mark);
+    facts.append(h("div", { class: "sig" },
+      h("div", { class: "line" }, h("span", { class: "name", text: name + " (" + family + ")" }),
+        h("span", { class: "state" + (fired ? " fires" : ""), text: fired ? "✓ fires" : "– does not fire" })),
+      meter, h("div", { class: "what", text: signalText(c, k) })));
+  });
+  const listed = listedOf(c);
+  facts.append(h("h3", { text: "LayerZero's lists", style: "margin-top:14px" }));
+  const verdict = h("div", { class: "verdict" });
+  for (const [cls, label, n] of [["initial", "Own list", c.li], ["bounty", "Bounty", c.lb], ["unlisted", "Neither", c.n - listed]]) {
+    const dot = h("i", { class: "dot" }); dot.style.background = "var(--" + cls + ")";
+    verdict.append(h("span", {}, dot, label + " " + fmt(n)));
+  }
+  facts.append(verdict);
+  facts.append(h("p", { text: "LayerZero listed " + fmt(listed) + " of " + fmt(c.n) + " (" + pct(listed / c.n) + "), against " + pct(U.base_rate) + " of all wallets." }));
+  facts.append(h("h3", { text: "What the desk does", style: "margin-top:14px" }));
+  facts.append(h("p", { text: c.fam === 2
+    ? "Flags it. The drafted brief proposes exclusion, cites the signals above, and says how many wallets would have to be carved out to change the call. Only a named person can apply it."
+    : "Nothing. Without both families the desk proposes no exclusion, and the brief says that is not a reason to clear the cluster either." }));
+  if (c.g != null) {
+    const grp = R.operator_groups[c.g];
+    const others = grp.cluster_ids.filter((x) => x !== c.id);
+    const para = h("p", {}, "Funded within three hours, and first used within two days, of " +
+      others.length + " other cluster" + (others.length === 1 ? "" : "s") + ": ");
+    others.forEach((id, i) => {
+      const o = byId[id];
+      const btn = h("button", { class: "linkbtn", type: "button", text: "#" + (o ? o.r : id) });
+      btn.addEventListener("click", () => {
+        if (o && state.band !== "all" && band(o) !== state.band) { state.band = "all"; state.selected = id; renderBand(); }
+        else select(id, false);
+      });
+      para.append(btn, i < others.length - 1 ? ", " : ". ");
+    });
+    para.append("Possibly one operator. The desk still decides each cluster on its own evidence.");
+    facts.append(para);
+  }
+  p.append(facts);
+}
+
+function seedTip(ev, cv) {
+  if (!panelHit) return;
+  const r = cv.getBoundingClientRect();
+  const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  let best = -1, bestD = 100;
+  panelHit.xy.forEach(([sx, sy], i) => { const d = (sx - x) ** 2 + (sy - y) ** 2; if (d < bestD) { bestD = d; best = i; } });
+  if (best < 0) { hideTip(); return; }
+  const sd = decode(panelHit.c)[best];
+  const who = sd.flags & INITIAL ? "On LayerZero's own list" : sd.flags & BOUNTY ? "Reported in the bounty" : "On neither list";
+  showTip([who,
+    "Wallet " + (best + 1) + " of " + fmt(panelHit.c.n) + " in funding order",
+    sd.flags & BURST ? "Funded inside the busiest hour" : "Funded outside the busiest hour",
+    sd.step === 0 ? "First LayerZero message on the busiest day" : "First LayerZero message " + hoursText(sd.step) + " from the busiest day",
+    sd.flags & AMOUNT ? "Sent the cluster's most common first amount" : "Sent a different first amount"],
+    ev.clientX, ev.clientY);
+}
+
+/* ---------- charts: shared pieces ---------- */
+function niceMax(v, step) { return Math.ceil(v / step) * step; }
+function barPath(x0, y, w, hgt, rr) {
+  // Square at the baseline, a rounded data end.
+  const r = Math.min(rr, w, hgt / 2);
+  if (w <= 0) return "";
+  return "M" + x0 + "," + y + "H" + (x0 + w - r) + "Q" + (x0 + w) + "," + y + " " + (x0 + w) + "," + (y + r) +
+    "V" + (y + hgt - r) + "Q" + (x0 + w) + "," + (y + hgt) + " " + (x0 + w - r) + "," + (y + hgt) + "H" + x0 + "Z";
+}
+function table(target, head, rows, emphasise) {
+  const t = h("table");
+  t.append(h("thead", {}, h("tr", {}, ...head.map((x, i) => h("th", { class: i === 0 ? "l" : "", text: x })))));
+  const body = h("tbody");
+  rows.forEach((r, i) => body.append(h("tr", { class: emphasise === i ? "sel" : "" },
+    ...r.map((x, j) => h("td", { class: j === 0 ? "l" : "", text: x })))));
+  t.append(body);
+  $(target).replaceChildren(t);
+}
+for (const b of document.querySelectorAll("[data-table]")) {
+  b.addEventListener("click", () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", String(on));
+    const name = b.dataset.table;
+    $(name + "-table").hidden = !on;
+    const chart = $(name === "sweep" ? "sweep-charts" : name + "-chart");
+    chart.hidden = on;
+  });
+}
+
+function hbars(target, rows, opts) {
+  // rows: {label, value, em, lo, hi, tip: [lines]}
+  const W = 760, labelW = opts.labelW, right = 64, rowH = 34, top = 26, bottom = 30;
+  const H = top + rows.length * rowH + bottom;
+  const v = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opts.aria, style: "max-width:" + W + "px" });
+  const x = (val) => labelW + (val / opts.max) * (W - labelW - right);
+  for (let t = 0; t <= opts.max + 1e-9; t += opts.step) {
+    s("line", { class: "gridline", x1: x(t), x2: x(t), y1: top - 6, y2: H - bottom }, v);
+    s("text", { class: "tick", x: x(t), y: H - bottom + 16, "text-anchor": "middle", text: Math.round(t * 100) + "%" }, v);
+  }
+  s("line", { class: "axis", x1: x(0), x2: x(0), y1: top - 6, y2: H - bottom }, v);
+  if (opts.ref != null) {
+    s("line", { class: "ref", x1: x(opts.ref), x2: x(opts.ref), y1: top - 10, y2: H - bottom }, v);
+    s("text", { class: "reflbl", x: x(opts.ref) + 5, y: top - 12, text: opts.refLabel }, v);
+  }
+  rows.forEach((r, i) => {
+    const y = top + i * rowH + (rowH - 18) / 2;
+    s("text", { class: "lbl" + (r.em ? "" : " muted"), x: labelW - 12, y: y + 13, "text-anchor": "end", text: r.label,
+      "font-weight": r.em ? 600 : 400 }, v);
+    s("path", { d: barPath(x(0), y, x(r.value) - x(0), 18, 4), fill: r.em ? "var(--em)" : "var(--deem)" }, v);
+    let end = x(r.value);
+    if (r.lo != null) {
+      s("line", { class: "whisker", x1: x(r.lo), x2: x(r.hi), y1: y + 9, y2: y + 9 }, v);
+      s("line", { class: "whisker", x1: x(r.lo), x2: x(r.lo), y1: y + 4, y2: y + 14 }, v);
+      s("line", { class: "whisker", x1: x(r.hi), x2: x(r.hi), y1: y + 4, y2: y + 14 }, v);
+      end = Math.max(end, x(r.hi));
+    }
+    s("text", { class: "val", x: end + 7, y: y + 13, text: pctSmall(r.value) }, v);
+    const hit = s("rect", { class: "hit", x: 0, y: top + i * rowH, width: W, height: rowH, tabindex: 0,
+      role: "img", "aria-label": r.label + ": " + pct(r.value) + ". " + r.tip.join(". ") }, v);
+    hit.addEventListener("pointermove", (ev) => showTip([r.label + ": " + pct(r.value), ...r.tip], ev.clientX, ev.clientY));
+    hit.addEventListener("pointerleave", hideTip);
+    hit.addEventListener("focus", () => tipAt(hit, [r.label + ": " + pct(r.value), ...r.tip]));
+    hit.addEventListener("blur", hideTip);
+  });
+  $(target).replaceChildren(v);
+}
+
+/* ---------- 3. policies ---------- */
+const POLICY = [
+  ["shared_funder", "Shared funder only"],
+  ["funding_fires", "A funding signal fires"],
+  ["behaviour_fires", "The behaviour signal fires"],
+  ["one_family_only", "Exactly one family fires"],
+  ["both_families", "Both families fire: the rule"],
+];
+const B = R.bootstrap;
+const ci = { shared_funder: B.shared_funder_agreement, both_families: B.both_families_agreement };
+const ratio = (a, b) => (a == null || !b ? null : a / b);
+const times = (x) => (x == null ? "n/a" : x.toFixed(1) + "×");
+$("policies-note").textContent =
+  "Every policy is scored on the same " + fmt(naive.clusters) + " clusters. Agreement is the share of the wallets a policy flags " +
+  "that LayerZero listed; the line is the rate across all " + fmt(U.wallets) + " wallets. Whiskers are 95% intervals from " +
+  fmt(B.resamples) + " resamples of whole clusters, because wallets in one cluster are listed or not together. The halves " +
+  "(split by funder) disagree on the level, " + pct(P.both_families.dev.agreement) + " against " + pct(P.both_families.holdout.agreement) +
+  ", but the rule's multiple over shared-funder membership is " + times(ratio(P.both_families.dev.agreement, P.shared_funder.dev.agreement)) +
+  " in one and " + times(ratio(P.both_families.holdout.agreement, P.shared_funder.holdout.agreement)) + " in the other.";
+const prows = POLICY.map(([k, label]) => {
+  const a = P[k].all;
+  return { label, value: a.agreement, em: k === "both_families", lo: ci[k] ? ci[k][0] : null, hi: ci[k] ? ci[k][1] : null,
+    tip: [fmt(a.clusters) + " clusters, " + fmt(a.wallets) + " wallets", fmt(a.listed) + " listed",
+      "Dev " + pct(P[k].dev.agreement) + ", holdout " + pct(P[k].holdout.agreement)].concat(ci[k] ? ["95% interval " + pct(ci[k][0]) + " to " + pct(ci[k][1])] : []) };
+});
+const pmax = niceMax(Math.max(...prows.map((r) => Math.max(r.value, r.hi || 0))), 0.1);
+hbars("policies-chart", prows, { labelW: 220, max: pmax, step: 0.1, ref: U.base_rate, refLabel: "all wallets " + pct(U.base_rate),
+  aria: "Bar chart: agreement with LayerZero's lists by policy" });
+table("policies-table", ["Policy", "Clusters", "Wallets", "Listed", "Agreement", "95% interval", "Dev", "Holdout"],
+  POLICY.map(([k, label]) => { const a = P[k].all; return [label, fmt(a.clusters), fmt(a.wallets), fmt(a.listed), pct(a.agreement),
+    ci[k] ? pct(ci[k][0]) + " to " + pct(ci[k][1]) : "", pct(P[k].dev.agreement), pct(P[k].holdout.agreement)]; }), 4);
+
+/* ---------- 4. premise ---------- */
+const PREMISE = {
+  "a labelled exchange": "A labelled exchange",
+  "an unlabelled address that funded under 10": "Unlabelled, funded fewer than 10",
+  "an unlabelled address that funded 10+": "Unlabelled, funded 10 or more",
+  "a labelled bridge": "A labelled bridge",
+  "no usable first funding": "No usable first funding",
+  "a labelled dex": "A labelled DEX",
+  "a labelled service": "Another labelled service",
+};
+const desk = "an unlabelled address that funded 10+";
+const prem = R.premise.slice().sort((a, b) => b.share_of_listed - a.share_of_listed);
+const ex = R.premise.find((r) => r.funded_by === "a labelled exchange");
+const mine = R.premise.find((r) => r.funded_by === desk);
+$("premise-note").textContent =
+  "LayerZero listed " + fmt(U.listed) + " of these wallets. Ranked by who first funded them, " + pct(ex ? ex.share_of_listed : null) +
+  " came from a labelled exchange, where a shared funder means nothing: thousands of unrelated customers withdraw from the same " +
+  "hot wallet. The desk only reasons about clusters, so the most it can ever reach is the " + pct(mine ? mine.share_of_listed : null) +
+  " funded by an unlabelled address that funded ten or more. That is the ceiling on recall, and it is why this page reports agreement rather than coverage.";
+hbars("premise-chart", prem.map((r) => ({ label: PREMISE[r.funded_by] || r.funded_by, value: r.share_of_listed, em: r.funded_by === desk,
+  tip: [fmt(r.wallets) + " wallets, " + fmt(r.listed) + " listed", "Listed rate " + pct(r.rate),
+    "Share of all listed " + pctSmall(r.share_of_listed)] })),
+  { labelW: 230, max: niceMax(Math.max(...prem.map((r) => r.share_of_listed)), 0.2), step: 0.2,
+    aria: "Bar chart: share of LayerZero's listed wallets by who first funded them" });
+table("premise-table", ["First funded by", "Wallets", "Listed", "Listed rate", "Share of all listed"],
+  prem.map((r) => [PREMISE[r.funded_by] || r.funded_by, fmt(r.wallets), fmt(r.listed), pct(r.rate), pctSmall(r.share_of_listed)]),
+  prem.findIndex((r) => r.funded_by === desk));
+
+/* ---------- 2. threshold ---------- */
+const SW = R.threshold_sweep;
+const at = SW.findIndex((r) => Math.abs(r.threshold - THRESHOLD) < 1e-9);
+const tau = $("tau");
+tau.max = String(SW.length - 1);
+tau.value = String(at < 0 ? 0 : at);
+$("stops").replaceChildren(...SW.map((r) => h("span", { text: r.threshold.toFixed(1) })));
+const peak = SW.reduce((a, b) => (b.agreement > a.agreement ? b : a), SW[0]);
+$("threshold-note").textContent =
+  "The desk fires a signal at " + THRESHOLD.toFixed(1) + ". Moving that changes how much is flagged, and stricter is not better: agreement " +
+  (peak.threshold === THRESHOLD ? "peaks at " + THRESHOLD.toFixed(1) : "peaks at " + peak.threshold.toFixed(1)) +
+  " and falls either side. The value was set before this sweep was run, but 0.3, 0.5 and 0.7 had been looked at while exploring, " +
+  "so its sitting at the peak is weaker evidence than it looks.";
+const sweepCharts = [];
+function lineChart(key, title, yMax, yStep, fmtY, ref) {
+  const W = 350, H = 210, L = 44, Rt = 12, T = 16, Bm = 30;
+  const wrap = h("div", { class: "chart" }, h("h3", { text: title }));
+  const v = s("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": title + " at each threshold" });
+  const x = (i) => L + (i / (SW.length - 1)) * (W - L - Rt);
+  const y = (val) => T + (1 - val / yMax) * (H - T - Bm);
+  for (let t = 0; t <= yMax + 1e-9; t += yStep) {
+    s("line", { class: "gridline", x1: L, x2: W - Rt, y1: y(t), y2: y(t) }, v);
+    s("text", { class: "tick", x: L - 8, y: y(t) + 4, "text-anchor": "end", text: fmtY(t) }, v);
+  }
+  s("line", { class: "axis", x1: L, x2: W - Rt, y1: y(0), y2: y(0) }, v);
+  SW.forEach((r, i) => s("text", { class: "tick", x: x(i), y: H - Bm + 18, "text-anchor": "middle", text: r.threshold.toFixed(1) }, v));
+  if (ref != null) {
+    s("line", { class: "ref", x1: L, x2: W - Rt, y1: y(ref), y2: y(ref) }, v);
+    s("text", { class: "reflbl", x: W - Rt, y: y(ref) - 5, "text-anchor": "end", text: "all wallets " + pct(ref) }, v);
+  }
+  const cursor = s("line", { class: "ref", x1: 0, x2: 0, y1: T, y2: y(0) }, v);
+  s("polyline", { points: SW.map((r, i) => x(i) + "," + y(r[key])).join(" "), fill: "none", stroke: "var(--em)",
+    "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, v);
+  const dots = SW.map((r, i) => s("circle", { cx: x(i), cy: y(r[key]), r: 4, fill: "var(--em)", stroke: "var(--bg)", "stroke-width": 2 }, v));
+  const label = s("text", { class: "val", x: 0, y: 0, "text-anchor": "middle" }, v);
+  const hit = s("rect", { class: "hit", x: L, y: T, width: W - L - Rt, height: H - T - Bm }, v);
+  hit.addEventListener("pointermove", (ev) => {
+    const r = v.getBoundingClientRect();
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    const i = Math.max(0, Math.min(SW.length - 1, Math.round(((px - L) / (W - L - Rt)) * (SW.length - 1))));
+    const row = SW[i];
+    showTip(["Threshold " + row.threshold.toFixed(1), fmt(row.clusters) + " clusters, " + fmt(row.wallets) + " wallets",
+      pct(row.agreement) + " on LayerZero's lists"], ev.clientX, ev.clientY);
+  });
+  hit.addEventListener("pointerleave", hideTip);
+  hit.addEventListener("click", (ev) => {
+    const r = v.getBoundingClientRect();
+    const px = ((ev.clientX - r.left) / r.width) * W;
+    tau.value = String(Math.max(0, Math.min(SW.length - 1, Math.round(((px - L) / (W - L - Rt)) * (SW.length - 1)))));
+    updateSweep();
+  });
+  wrap.append(v);
+  sweepCharts.push((i) => {
+    cursor.setAttribute("x1", x(i)); cursor.setAttribute("x2", x(i)); cursor.setAttribute("y1", y(SW[i][key]) + 7);
+    dots.forEach((d, j) => d.setAttribute("r", j === i ? 6 : 4));
+    label.setAttribute("x", x(i)); label.setAttribute("y", y(SW[i][key]) - 12);
+    label.textContent = fmtY(SW[i][key], true);
+  });
+  return wrap;
+}
+const wMax = niceMax(Math.max(...SW.map((r) => r.wallets)), 1000);
+$("sweep-charts").append(
+  lineChart("agreement", "On LayerZero's lists", niceMax(Math.max(...SW.map((r) => r.agreement)), 0.1), 0.1,
+    (t, exact) => (exact ? pct(t) : Math.round(t * 100) + "%"), U.base_rate),
+  lineChart("wallets", "Wallets flagged", wMax, 1000, (t) => fmt(Math.round(t)), null));
+table("sweep-table", ["Threshold", "Clusters", "Wallets", "Listed", "Agreement"],
+  SW.map((r) => [r.threshold.toFixed(1), fmt(r.clusters), fmt(r.wallets), fmt(r.listed), pct(r.agreement)]), at);
+function updateSweep() {
+  const i = Number(tau.value), row = SW[i];
+  sweepCharts.forEach((f) => f(i));
+  const rd = $("readout");
+  rd.replaceChildren(
+    h("div", { class: "sub", text: "At " + row.threshold.toFixed(1) + (i === at ? ", the desk's setting" : "") }),
+    h("div", { class: "value", text: pct(row.agreement) }),
+    h("div", { class: "sub", text: "of flagged wallets on LayerZero's lists" }),
+    h("hr"),
+    h("div", { class: "sentence", text: fmt(row.clusters) + " clusters and " + fmt(row.wallets) + " wallets flagged, " +
+      fmt(row.listed) + " of them listed." }));
+}
+tau.addEventListener("input", updateSweep);
+updateSweep();
+
+/* ---------- theme ---------- */
+const themeBtn = $("theme");
+function isDark() {
+  const t = document.documentElement.dataset.theme;
+  return t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function redraw() {
+  themeBtn.textContent = isDark() ? "Light" : "Dark";
+  for (const cell of $("grid").querySelectorAll(".cell")) {
+    if (cell._drawn) drawDandelion(cell.querySelector("canvas"), byId[cell.dataset.id], CELL, false);
+  }
+  renderPanel();
+}
+themeBtn.addEventListener("click", () => { document.documentElement.dataset.theme = isDark() ? "light" : "dark"; redraw(); });
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+let resizeTimer = null;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderPanel, 150); });
+
+renderBand();
+themeBtn.textContent = isDark() ? "Light" : "Dark";
+</script>
+</body>
+</html>
