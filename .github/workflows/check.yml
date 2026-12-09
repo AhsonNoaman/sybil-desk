@@ -1,0 +1,26 @@
+# The same checks `make check` runs locally, so a green tick means the same thing here as there.
+#
+# Everything runs on the synthetic fixture. The real build needs 380 MB of source files that
+# this repository does not redistribute (docs/data.md), so CI checks the code, not the data. The
+# README is still checked against the committed results file on every run.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -e '.[dev]'
+      - run: ruff format --check src tests scripts
+      - run: ruff check src tests scripts
+      - run: mypy
+      - run: pytest -q
